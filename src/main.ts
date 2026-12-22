@@ -10,6 +10,7 @@ import ConfirmationService from 'primevue/confirmationservice';
 
 import App from './App.vue'
 import router from './router'
+import { requestPersistentStorage } from './pwa'
 
 const app = createApp(App)
 
@@ -28,3 +29,5 @@ app.use(ConfirmationService)
 app.component('Button', Button)
 
 app.mount('#app')
+
+requestPersistentStorage()

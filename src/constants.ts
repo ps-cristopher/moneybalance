@@ -81,3 +81,5 @@ export const DEBTS_LABEL = 'Deudas'
 export const USER_INFO_STORAGE_KEY = 'user-info'
 
 export const PAID_ITEMS_STORAGE_KEY = 'paid-items'
+
+export const IOS_INSTALL_DISMISSED_STORAGE_KEY = 'ios-install-dismissed'

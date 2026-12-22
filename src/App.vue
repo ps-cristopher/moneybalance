@@ -11,11 +11,14 @@ import { storeToRefs } from 'pinia'
 import { useStore } from '@/stores/store'
 import { DARK_MODE_STORAGE_KEY } from '@/constants'
 import { DATA_TRANSFER_GROUP, useDataTransfer } from '@/hooks/useDataTransfer'
+import PwaNotice from '@/components/PwaNotice.vue'
+import { isIos, isStandalone } from '@/pwa'
 
 const store = useStore()
 const { isDarkMode, userInfo } = storeToRefs(store)
 const route = useRoute()
 const userName = ref('')
+const isInstalledOnIos = isIos() && isStandalone()
 const importInput = ref<HTMLInputElement>()
 const { exportToFile, importFromFile } = useDataTransfer()
 
@@ -48,7 +51,7 @@ const onImportFileSelected = (event: Event) => {
   <div class="h-screen">
     <template v-if="userInfo?.name">
       <div class="grid grid-flow-row lg:grid-cols-[280px_1fr] lg:h-full">
-        <header class="relative h-full bg-zinc-900 place-content-center text-white">
+        <header class="safe-area-header relative h-full bg-zinc-900 place-content-center text-white">
 
           <div class="text-base font-semibold lg:absolute top-5 left-0 w-full grid grid-flow-col place-items-center gap-2 px-4">
             <div class="grid justify-start lg:justify-end items-center w-full h-12">
@@ -99,7 +102,7 @@ const onImportFileSelected = (event: Event) => {
             Created By <img src="@/assets/logo.png" alt="Money Balance" class="w-20" />
           </a>
         </header>
-        <div :class="`h-full overflow-auto ${route.name === 'summary' ? 'pb-5' : 'p-5'}`">
+        <div :class="`safe-area-content h-full overflow-auto ${route.name === 'summary' ? 'pb-5' : 'p-5'}`">
           <RouterView />
         </div>
       </div>
@@ -119,14 +122,18 @@ const onImportFileSelected = (event: Event) => {
           </div>
           <Button :disabled="!userName" class="w-full" type="button" label="Aceptar" icon="pi pi-user" @click="saveUserName"></Button>
           <Divider align="center"><span class="text-xs text-surface-500">o</span></Divider>
+          <p v-if="isInstalledOnIos" class="text-sm text-surface-500 dark:text-surface-400 mb-4">
+            ¿Ya usabas Balancash en el navegador? Exporta tus datos desde allí e impórtalos aquí.
+          </p>
           <Button class="w-full" type="button" label="Importar datos desde un respaldo" icon="pi pi-upload" severity="secondary" outlined @click="openImportDialog"></Button>
         </Dialog>
       </div>
     </template>
     <input ref="importInput" type="file" accept="application/json,.json" class="hidden" @change="onImportFileSelected" />
+    <PwaNotice :has-user="Boolean(userInfo?.name)" />
     <Toast :group="DATA_TRANSFER_GROUP" />
     <ConfirmDialog :group="DATA_TRANSFER_GROUP" :closable="false" :draggable="false" />
-    <div class="bg-zinc-900 w-full text-xs font-semibold fixed p-2 bottom-0 left-0 lg:hidden grid grid-flow-row mt-5 place-items-center gap-1">
+    <div class="safe-area-footer bg-zinc-900 w-full text-xs font-semibold fixed p-2 bottom-0 left-0 lg:hidden grid grid-flow-row mt-5 place-items-center gap-1">
       <a href="https://cristopherps.dev/resume/" class="cursor-pointer">
         <img src="@/assets/logo.png" alt="Money Balance" class="w-18" />
       </a>
