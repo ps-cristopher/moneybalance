@@ -12,11 +12,18 @@ import { useStore } from '@/stores/store'
 import { DARK_MODE_STORAGE_KEY } from '@/constants'
 import { DATA_TRANSFER_GROUP, useDataTransfer } from '@/hooks/useDataTransfer'
 import PwaNotice from '@/components/PwaNotice.vue'
+import MobileHeader from '@/components/mobile/MobileHeader.vue'
+import MobileNav from '@/components/mobile/MobileNav.vue'
+import MobileUndoToast from '@/components/mobile/MobileUndoToast.vue'
+import useIsMobile from '@/hooks/useIsMobile'
+import useKeyboardInset from '@/hooks/useKeyboardInset'
 import { isIos, isStandalone } from '@/pwa'
 
 const store = useStore()
 const { isDarkMode, userInfo } = storeToRefs(store)
 const route = useRoute()
+const isMobile = useIsMobile()
+useKeyboardInset()
 const userName = ref('')
 const isInstalledOnIos = isIos() && isStandalone()
 const importInput = ref<HTMLInputElement>()
@@ -51,7 +58,14 @@ const onImportFileSelected = (event: Event) => {
   <div class="h-screen">
     <template v-if="userInfo?.name">
       <div class="grid grid-flow-row lg:grid-cols-[280px_1fr] lg:h-full">
-        <header class="safe-area-header relative h-full bg-zinc-900 place-content-center text-white">
+        <MobileHeader
+          v-if="isMobile"
+          v-model:dark-mode="isDarkMode"
+          :user-name="userInfo.name"
+          @export="exportToFile"
+          @import="openImportDialog"
+        />
+        <header v-else class="safe-area-header relative h-full bg-zinc-900 place-content-center text-white">
 
           <div class="text-base font-semibold lg:absolute top-5 left-0 w-full grid grid-flow-col place-items-center gap-2 px-4">
             <div class="grid justify-start lg:justify-end items-center w-full h-12">
@@ -102,10 +116,11 @@ const onImportFileSelected = (event: Event) => {
             Created By <img src="@/assets/logo.png" alt="Money Balance" class="w-20" />
           </a>
         </header>
-        <div :class="`safe-area-content h-full overflow-auto ${route.name === 'summary' ? 'pb-5' : 'p-5'}`">
+        <div :class="`safe-area-content h-full lg:overflow-auto ${route.name === 'summary' ? 'pb-5' : 'lg:p-5'}`">
           <RouterView />
         </div>
       </div>
+      <MobileNav v-if="isMobile" />
     </template>
     <template v-else>
       <div class="bg-zinc-900 w-full h-full">
@@ -133,7 +148,8 @@ const onImportFileSelected = (event: Event) => {
     <PwaNotice :has-user="Boolean(userInfo?.name)" />
     <Toast :group="DATA_TRANSFER_GROUP" />
     <ConfirmDialog :group="DATA_TRANSFER_GROUP" :closable="false" :draggable="false" />
-    <div class="safe-area-footer bg-zinc-900 w-full text-xs font-semibold fixed p-2 bottom-0 left-0 lg:hidden grid grid-flow-row mt-5 place-items-center gap-1">
+    <MobileUndoToast />
+    <div v-if="!userInfo?.name" class="safe-area-footer bg-zinc-900 w-full text-xs font-semibold fixed p-2 bottom-0 left-0 lg:hidden grid grid-flow-row mt-5 place-items-center gap-1">
       <a href="https://cristopherps.dev/resume/" class="cursor-pointer">
         <img src="@/assets/logo.png" alt="Money Balance" class="w-18" />
       </a>

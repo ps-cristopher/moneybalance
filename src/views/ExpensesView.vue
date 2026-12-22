@@ -14,7 +14,7 @@ import { computed, ref } from 'vue';
 import { useStore } from '@/stores/store';
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
-import { formatCustomDate } from '@/utils';
+import { formatCustomDate, getExpenseDetails, sortByAmount } from '@/utils';
 import {
   PAGINATION_ROWS_PER_PAGE,
   PAGINATION_OPTIONS,
@@ -27,16 +27,24 @@ import type {
   IMonth,
   IYear,
   ICustomDate,
+  IMobileRecord,
   IAmountType,
 } from '@/types';
 import useDateFilters from '@/hooks/useDateFilters';
 import useSearchFilter from '@/hooks/useSearchFilter';
+import useIsMobile from '@/hooks/useIsMobile';
+import useUndoToast from '@/hooks/useUndoToast';
+import MobileFab from '@/components/mobile/MobileFab.vue';
+import MobileRecordList from '@/components/mobile/MobileRecordList.vue';
+import MonthStepper from '@/components/mobile/MonthStepper.vue';
 import useDefaultViewAction from '@/hooks/useDefaultViewAction';
 import { ViewDefaultActions } from '@/types';
 import { useRoute } from 'vue-router';
 
 const toast = useToast()
 const confirm = useConfirm()
+const isMobile = useIsMobile()
+const { removeWithUndo } = useUndoToast()
 const route = useRoute()
 const {
   expenseTypes,
@@ -208,100 +216,138 @@ const save = () => {
   }
   cancelSave()
 }
+
+const mobileRecords = computed<IMobileRecord[]>(() => sortByAmount(filteredExpenses.value).map((expense) => ({
+  id: expense.id,
+  title: expense.name,
+  subtitle: getExpenseDetails(expense),
+  amount: expense.amount,
+})))
+
+const mobileTotal = computed(() => mobileRecords.value.reduce((acc, record) => acc + record.amount, 0))
+
+const editById = (id: string) => {
+  const expense = expenses.find((item) => item.id === id)
+  if (expense) {
+    edit(expense)
+  }
+}
+
+const removeEditing = () => {
+  const id = editingExpenseId.value
+  cancelSave()
+  if (id) {
+    removeWithUndo(expenses, id, 'Gasto eliminado')
+  }
+}
 </script>
 
 <template>
   <Toast />
   <ConfirmDialog :closable="false" :draggable="false" />
-  <div class="grid grid-flow-row lg:grid-flow-col gap-2 mb-4">
-    <h1 class="text-3xl font-bold">
-      <i class="pi pi-dollar" style="font-size: 22px;"></i>
-      Gastos ({{ allExpensesToRender.length }})
-    </h1>
-    <div class="grid grid-cols-2 gap-4">
-      <Select v-model="selectedMonth" :options="monthsToRender" optionLabel="label" placeholder="Mes" />
-      <Select v-model="selectedYear" :options="yearsToRender" optionLabel="label" placeholder="Año" />
+  <template v-if="isMobile">
+    <MonthStepper v-model:month="selectedMonth" v-model:year="selectedYear" />
+    <MobileRecordList
+      v-model:search="searchText"
+      :title="`Gastos (${allExpensesToRender.length})`"
+      :total="mobileTotal"
+      :records="mobileRecords"
+      empty-label="No hay gastos registrados"
+      @select="editById"
+    />
+    <MobileFab label="Nuevo gasto" @click="openCreateModal" />
+  </template>
+  <template v-else>
+    <div class="grid grid-flow-row lg:grid-flow-col gap-2 mb-4">
+      <h1 class="text-3xl font-bold">
+        <i class="pi pi-dollar" style="font-size: 22px;"></i>
+        Gastos ({{ allExpensesToRender.length }})
+      </h1>
+      <div class="grid grid-cols-2 gap-4">
+        <Select v-model="selectedMonth" :options="monthsToRender" optionLabel="label" placeholder="Mes" />
+        <Select v-model="selectedYear" :options="yearsToRender" optionLabel="label" placeholder="Año" />
+      </div>
     </div>
-  </div>
 
-  <Divider />
+    <Divider />
   
-  <div class="mb-4">
-    <div class="flex justify-end mb-2">
-      <Button label="Nuevo Gasto" icon="pi pi-plus" @click="openCreateModal" />
+    <div class="mb-4">
+      <div class="flex justify-end mb-2">
+        <Button label="Nuevo Gasto" icon="pi pi-plus" @click="openCreateModal" />
+      </div>
+      <InputText v-model="searchText" placeholder="Buscar" class="w-full" />
     </div>
-    <InputText v-model="searchText" placeholder="Buscar" class="w-full" />
-  </div>
 
-  <div class="mb-4">
-    <DataTable
-      v-if="filteredExpenses.length > 0"
-      :value="filteredExpenses"
-      tableStyle="min-width: 50rem"
-      stripedRows
-      :sort-order="-1"
-      sort-field="amount"
-      paginator
-      :rows="PAGINATION_ROWS_PER_PAGE"
-      :rowsPerPageOptions="PAGINATION_OPTIONS"
-      row-hover
-    >
-      <Column field="name" header="Concepto" sortable />
-      <Column field="type.label" header="Tipo" sortable />
-      <Column field="amountType.label" header="Tipo de cantidad" sortable />
-      <Column field="date" header="Fecha" sortable>
-        <template #body="slotProps">
-          {{ formatCustomDate(slotProps.data.date as ICustomDate) }}
-        </template>
+    <div class="mb-4">
+      <DataTable
+        v-if="filteredExpenses.length > 0"
+        :value="filteredExpenses"
+        tableStyle="min-width: 50rem"
+        stripedRows
+        :sort-order="-1"
+        sort-field="amount"
+        paginator
+        :rows="PAGINATION_ROWS_PER_PAGE"
+        :rowsPerPageOptions="PAGINATION_OPTIONS"
+        row-hover
+      >
+        <Column field="name" header="Concepto" sortable />
+        <Column field="type.label" header="Tipo" sortable />
+        <Column field="amountType.label" header="Tipo de cantidad" sortable />
+        <Column field="date" header="Fecha" sortable>
+          <template #body="slotProps">
+            {{ formatCustomDate(slotProps.data.date as ICustomDate) }}
+          </template>
+        </Column>
+        <Column field="amount" header="Cantidad" sortable>
+          <template #body="slotProps">
+            <AmountItem :amount="slotProps.data.amount" is-currency />
+          </template>
+        </Column>
+        <Column>
+          <template #body="slotProps">
+            <div class="flex gap-2">
+              <Button icon="pi pi-pencil" outlined rounded severity="info" @click="edit(slotProps.data)" />
+              <Button icon="pi pi-trash" outlined rounded severity="danger" @click="remove(slotProps.data)" />
+            </div>
+          </template>
       </Column>
-      <Column field="amount" header="Cantidad" sortable>
-        <template #body="slotProps">
-          <AmountItem :amount="slotProps.data.amount" is-currency />
-        </template>
-      </Column>
-      <Column>
-        <template #body="slotProps">
-          <div class="flex gap-2">
-            <Button icon="pi pi-pencil" outlined rounded severity="info" @click="edit(slotProps.data)" />
-            <Button icon="pi pi-trash" outlined rounded severity="danger" @click="remove(slotProps.data)" />
-          </div>
-        </template>
-    </Column>
-    </DataTable>
-    <div v-else class="grid place-content-center">
-      <span class="text-gray-500 text-lg">
-        <i class="pi pi-info-circle" style="font-size: 16px;"></i>
-        No hay gastos registrados
-      </span>
+      </DataTable>
+      <div v-else class="grid place-content-center">
+        <span class="text-gray-500 text-lg">
+          <i class="pi pi-info-circle" style="font-size: 16px;"></i>
+          No hay gastos registrados
+        </span>
+      </div>
     </div>
-  </div>
+  </template>
 
-  <Dialog v-model:visible="isOpenModal" modal :header="modalHeader" class="w-lg" :draggable="false" :closable="false">
+  <Dialog v-model:visible="isOpenModal" modal :position="isMobile ? 'bottom' : 'center'" :header="modalHeader" class="form-dialog w-lg" :draggable="false" :closable="false">
     <span class="text-surface-500 dark:text-surface-400 block mb-8">
       {{ isEditMode ? 'Edita los datos de tu gasto.' : 'Agrega los datos de tu nuevo gasto.' }}
     </span>
-    <div class="grid grid-flow-col grid-cols-4 gap-4 mb-4">
-      <label for="username" class="font-semibold grid items-center justify-end">Tipo</label>
-      <Select v-model="expenseType" class="col-span-3" :options="expenseTypes" optionLabel="label" placeholder="Selecciona el tipo de gasto" />
+    <div class="grid lg:grid-flow-col lg:grid-cols-4 gap-1 lg:gap-4 mb-4">
+      <label for="username" class="font-semibold grid items-center justify-start lg:justify-end">Tipo</label>
+      <Select v-model="expenseType" class="lg:col-span-3" :options="expenseTypes" optionLabel="label" placeholder="Selecciona el tipo de gasto" />
     </div>
-    <div class="grid grid-flow-col grid-cols-4 gap-4 mb-4">
-      <label for="email" class="font-semibold grid items-center justify-end">Concepto</label>
-      <InputText v-model="expenseName" class="col-span-3" id="email" autocomplete="off" />
+    <div class="grid lg:grid-flow-col lg:grid-cols-4 gap-1 lg:gap-4 mb-4">
+      <label for="email" class="font-semibold grid items-center justify-start lg:justify-end">Concepto</label>
+      <InputText v-model="expenseName" class="lg:col-span-3" id="email" autocomplete="off" />
     </div>
-    <div class="grid grid-flow-col grid-cols-4 gap-4 mb-4">
-      <label for="email" class="font-semibold grid items-center justify-end">Cantidad</label>
-      <InputNumber v-model="expenseAmount" class="col-span-3" autocomplete="off" inputId="currency-mx" mode="currency" currency="MXN" locale="es-MX" fluid />
+    <div class="grid lg:grid-flow-col lg:grid-cols-4 gap-1 lg:gap-4 mb-4">
+      <label for="email" class="font-semibold grid items-center justify-start lg:justify-end">Cantidad</label>
+      <InputNumber v-model="expenseAmount" class="lg:col-span-3" autocomplete="off" inputId="currency-mx" mode="currency" currency="MXN" locale="es-MX" fluid />
     </div>
     <template v-if="expenseType && isStaticPaymentType">
-      <div class="grid grid-flow-col grid-cols-4 gap-4 mb-4">
-        <label for="email" class="font-semibold grid items-center justify-end">Cantidad</label>
-        <Select v-model="amountType" class="col-span-3" :options="amountTypes" optionLabel="label" placeholder="Selecciona el tipo de cantidad" />
+      <div class="grid lg:grid-flow-col lg:grid-cols-4 gap-1 lg:gap-4 mb-4">
+        <label for="email" class="font-semibold grid items-center justify-start lg:justify-end">{{ isMobile ? 'Tipo de cantidad' : 'Cantidad' }}</label>
+        <Select v-model="amountType" class="lg:col-span-3" :options="amountTypes" optionLabel="label" placeholder="Selecciona el tipo de cantidad" />
       </div>
     </template>
     <template v-if="expenseType && !isStaticPaymentType">
-      <div class="grid grid-flow-col grid-cols-4 gap-4 mb-4">
-        <label for="email" class="font-semibold grid items-center justify-end">Fecha</label>
-        <div class="grid grid-cols-2 gap-4 col-span-3">
+      <div class="grid lg:grid-flow-col lg:grid-cols-4 gap-1 lg:gap-4 mb-4">
+        <label for="email" class="font-semibold grid items-center justify-start lg:justify-end">Fecha</label>
+        <div class="grid grid-cols-2 gap-4 lg:col-span-3">
           <Select v-model="expenseDateMonth" :options="months" optionLabel="label" placeholder="Mes" />
           <Select v-model="expenseDateYear" :options="years" optionLabel="label" placeholder="Año" />
         </div>
@@ -312,7 +358,8 @@ const save = () => {
       <Message icon="pi pi-info-circle" severity="error">{{ errorMessage }}</Message>
     </div>
 
-    <div class="grid grid-flow-col place-content-end gap-2">
+    <div class="form-dialog-footer grid grid-flow-col place-content-end gap-2">
+      <Button v-if="isMobile && isEditMode" type="button" label="Eliminar" severity="danger" text class="form-dialog-delete" @click="removeEditing"></Button>
       <Button type="button" label="Cancelar" severity="secondary" @click="cancelSave"></Button>
       <Button type="button" label="Guardar" icon="pi pi-save" @click="save"></Button>
     </div>

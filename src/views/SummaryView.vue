@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DEBTS_LABEL, STATIC_PAYMENT_TYPE_VALUE, SUSCRIPTION_PAYMENT_TYPE_VALUE } from '@/constants';
 import { useStore } from '@/stores/store';
-import { ItemType, type ICustomDate, type IMonth, type IYear, type Month } from '@/types';
+import { ItemType, type IExpense, type IMobileRecord, type IMobileSummarySection } from '@/types';
 import Card from 'primevue/card';
 import Divider from 'primevue/divider';
 import Select from 'primevue/select';
@@ -16,10 +16,17 @@ import AmountCard from '@/components/AmountCard.vue';
 import SummaryTable from '@/components/SummaryTable/SummaryTable.vue';
 import AmountItem from '@/components/SummaryTable/AmountItem.vue';
 import AnnualSummary from '@/components/AnnualSummary.vue';
-import { formatCurrency, getRemainingAmountToPay, getRemainingPayments, periodIncludesCustomDate } from '@/utils';
+import MobileFab from '@/components/mobile/MobileFab.vue';
+import MobileSection from '@/components/mobile/MobileSection.vue';
+import MobileSummary from '@/components/mobile/MobileSummary.vue';
+import MonthStepper from '@/components/mobile/MonthStepper.vue';
+import useDateFilters from '@/hooks/useDateFilters';
+import useIsMobile from '@/hooks/useIsMobile';
+import { formatCurrency, formatShortRange, getExpenseDetails, getRemainingAmountToPay, getRemainingPayments, joinDetails, periodIncludesCustomDate, sortByAmount } from '@/utils';
 
-const { months, years, incomes, expenses, debts } = useStore()
+const { months, incomes, expenses, debts } = useStore()
 const router = useRouter()
+const isMobile = useIsMobile()
 const addMenu = ref()
 
 const addMenuItems = [
@@ -49,16 +56,13 @@ const toggleAddMenu = (event: Event) => {
   addMenu.value.toggle(event)
 }
 
-const currentMonth = new Date().getMonth() + 1
-const currentYear = new Date().getFullYear()
-
-const selectedMonth = ref<IMonth>({value: currentMonth, label: months[currentMonth - 1].label})
-const selectedYear = ref<IYear>({value: currentYear, label: `${currentYear}`})
-
-const monthsToRender = months.filter(month => month.value >= currentMonth - 1)
-const yearsToRender = years.filter(year => year.value >= currentYear)
-
-const selectedDate = computed<ICustomDate>(() => ({ month: selectedMonth.value?.value as Month, year: selectedYear.value?.value }))
+const {
+  selectedMonth,
+  selectedYear,
+  monthsToRender,
+  yearsToRender,
+  selectedDate,
+} = useDateFilters()
 const { paidItems } = storeToRefs(useStore())
 
 const getPaidItemKey = (itemId: string, itemType: ItemType) => {
@@ -240,10 +244,102 @@ const balanceChartData = computed(() => {
 
   return balanceData
 })
+
+const toExpenseRecords = (items: IExpense[]): IMobileRecord[] => sortByAmount(items).map((expense) => ({
+  id: expense.id,
+  title: expense.name,
+  subtitle: getExpenseDetails(expense),
+  amount: expense.amount,
+  isPaid: isItemPaid(expense.id, ItemType.EXPENSE),
+}))
+
+const mobileSections = computed<IMobileSummarySection[]>(() => [
+  {
+    title: 'Ingresos',
+    icon: 'pi-money-bill',
+    total: totalIncomes.value,
+    emptyLabel: 'No hay ingresos registrados',
+    records: sortByAmount(incomesToRender.value).map((income) => ({
+      id: income.id,
+      title: income.name,
+      subtitle: joinDetails(income.type?.label, formatShortRange(income)),
+      amount: income.amount,
+    })),
+  },
+  {
+    title: 'Suscripciones',
+    icon: 'pi-receipt',
+    total: totalSuscriptions.value,
+    emptyLabel: 'No hay suscripciones registradas',
+    itemType: ItemType.EXPENSE,
+    records: toExpenseRecords(suscriptionsToRender.value),
+  },
+  {
+    title: 'Gastos fijos',
+    icon: 'pi-wallet',
+    total: totalStaticExpenses.value,
+    emptyLabel: 'No hay gastos registrados',
+    itemType: ItemType.EXPENSE,
+    records: toExpenseRecords(staticExpensesToRender.value),
+  },
+  {
+    title: 'Retiros y otros gastos',
+    icon: 'pi-wallet',
+    total: totalGeneralExpenses.value,
+    emptyLabel: 'No hay gastos registrados',
+    itemType: ItemType.EXPENSE,
+    records: toExpenseRecords(generalExpensesToRender.value),
+  },
+  {
+    title: 'Deudas',
+    icon: 'pi-credit-card',
+    total: totalDebts.value,
+    emptyLabel: 'No hay deudas registradas',
+    itemType: ItemType.DEBT,
+    records: sortByAmount(debtsToRender.value).map((debt) => ({
+      id: debt.id,
+      title: debt.name,
+      subtitle: joinDetails(
+        debt.type?.label,
+        `Pagos restantes: ${debt.remainingPayments}`,
+        `Resta ${formatCurrency(debt.remainingAmountToPay)}`,
+      ),
+      amount: debt.amount,
+      isPaid: isItemPaid(debt.id, ItemType.DEBT),
+    })),
+  },
+])
+
+const toggleAllById = (ids: string[], itemType: ItemType, isChecked: boolean) => {
+  toggleAllItemsPaid(ids.map((id) => ({ id })), itemType, isChecked)
+}
 </script>
 
 <template>
-  <main>
+  <main v-if="isMobile">
+    <MonthStepper v-model:month="selectedMonth" v-model:year="selectedYear" />
+    <MobileSummary
+      :total-incomes="totalIncomes"
+      :total-to-pay="totalToPay"
+      :total-to-save="totalToSave"
+      :total-paid="totalPaid"
+      :total-pending="totalPending"
+      :sections="mobileSections"
+      @toggle-paid="toggleItemPaid"
+      @toggle-all="toggleAllById"
+    >
+      <AnnualSummary :selected-date="selectedDate" />
+      <MobileSection v-if="totalToPay > 0 && totalToSave > 0" title="Gráficas" icon="pi-chart-pie">
+        <h3 class="font-semibold text-center mb-2">Balance</h3>
+        <Chart type="doughnut" :data="balanceChartData" class="max-w-80 mx-auto mb-6" />
+        <h3 class="font-semibold text-center mb-2">Todos los gastos</h3>
+        <Chart type="doughnut" :data="expensesChartData" class="max-w-80 mx-auto" />
+      </MobileSection>
+    </MobileSummary>
+    <MobileFab label="Agregar un registro financiero" aria-haspopup="menu" @click="toggleAddMenu" />
+    <Menu ref="addMenu" :model="addMenuItems" popup />
+  </main>
+  <main v-else>
     <div class="grid gap-2 mb-4 sticky top-0 bg-s z-10 p-5 bg-sky-950 lg:grid-cols-[auto_auto_auto] lg:justify-end">
       <div class="grid items-center justify-start">
         <h1 class="text-lg lg:text-xl font-semibold text-white">

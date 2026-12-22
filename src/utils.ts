@@ -68,3 +68,30 @@ export const getRemainingPayments = (debt: IDebt, date: ICustomDate) => {
 export const getRemainingAmountToPay = (debt: IDebt, date: ICustomDate) => {
   return debt.amount * getRemainingPayments(debt, date)
 }
+
+export const formatShortDate = (date: ICustomDate) => {
+  return `${MONTH_LABEL[date.month].slice(0, 3)} ${date.year}`
+}
+
+export const formatShortRange = ({ startedAt, endedAt }: ICustomDateRange) => {
+  if (!startedAt || !endedAt) {
+    return ''
+  }
+
+  return isSameDate(startedAt, endedAt)
+    ? formatShortDate(startedAt)
+    : `${formatShortDate(startedAt)} – ${formatShortDate(endedAt)}`
+}
+
+export const joinDetails = (...details: (string | undefined)[]) => {
+  return details.filter(Boolean).join(' · ')
+}
+
+export const getExpenseDetails = (expense: IExpense) => {
+  const amountDetail = expense.amountType && `Cantidad ${expense.amountType.label.toLowerCase()}`
+  return joinDetails(expense.type?.label, expense.date ? formatShortDate(expense.date) : amountDetail)
+}
+
+export const sortByAmount = <T extends { amount: number }>(items: T[]) => {
+  return [...items].sort((a, b) => b.amount - a.amount)
+}
