@@ -9,7 +9,7 @@ import Checkbox from 'primevue/checkbox';
 import Chart from 'primevue/chart';
 import Column from 'primevue/column';
 import Menu from 'primevue/menu';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import AmountCard from '@/components/AmountCard.vue';
@@ -61,8 +61,16 @@ const currentYear = new Date().getFullYear()
 const selectedMonth = ref<IMonth>({value: currentMonth, label: months[currentMonth - 1].label})
 const selectedYear = ref<IYear>({value: currentYear, label: `${currentYear}`})
 
-const monthsToRender = months.filter(month => month.value >= currentMonth - 1)
+const monthsToRender = computed(() => {
+  return selectedYear.value.value > currentYear ? months : months.filter(month => month.value >= currentMonth - 1)
+})
 const yearsToRender = years.filter(year => year.value >= currentYear)
+
+watch(monthsToRender, (availableMonths) => {
+  if (!availableMonths.some(month => month.value === selectedMonth.value.value)) {
+    selectedMonth.value = months[currentMonth - 1]
+  }
+})
 
 const selectedDate = computed<ICustomDate>(() => ({ month: selectedMonth.value?.value as Month, year: selectedYear.value?.value }))
 const { paidItems } = storeToRefs(useStore())

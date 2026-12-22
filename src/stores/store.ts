@@ -121,7 +121,7 @@ export const useStore = defineStore('store', () => {
   }
 
   const setFutureExpenses = (newFutureExpenses: IFutureExpense[]) => {
-    futureExpenses.value = newFutureExpenses
+    futureExpenses.value.splice(0, futureExpenses.value.length, ...newFutureExpenses)
   }
 
   const setUser = (user: IUserInfo) => {

@@ -94,14 +94,6 @@ const insertFutureExpenseWithPriority = (items: IFutureExpense[], newItem: IFutu
   ])
 }
 
-const commitFutureExpenses = (items: IFutureExpense[]) => {
-  if (isMobile.value) {
-    futureExpenses.splice(0, futureExpenses.length, ...items)
-  } else {
-    setFutureExpenses(items)
-  }
-}
-
 const clearForm = () => {
   expenseName.value = null
   selectedPriority.value = null
@@ -214,10 +206,10 @@ const save = () => {
       ...newFutureExpense,
       priority: getPriorityBounded(selectedPriority.value, currentItems.length + 1),
     })
-    commitFutureExpenses(orderedItems)
+    setFutureExpenses(orderedItems)
     showSuccess('Actualización exitosa', 'Se ha actualizado tu gasto futuro')
   } else {
-    commitFutureExpenses(orderedItems)
+    setFutureExpenses(orderedItems)
     showSuccess('Registro exitoso', 'Se ha registrado tu nuevo gasto futuro')
   }
 
@@ -254,9 +246,9 @@ const removeEditing = () => {
     return
   }
   const removed = { ...futureExpense }
-  commitFutureExpenses(normalizePriorities(futureExpenses.filter((item) => item.id !== removed.id)))
+  setFutureExpenses(normalizePriorities(futureExpenses.filter((item) => item.id !== removed.id)))
   showUndo('Gasto futuro eliminado', () => {
-    commitFutureExpenses(insertFutureExpenseWithPriority(futureExpenses, removed))
+    setFutureExpenses(insertFutureExpenseWithPriority(futureExpenses, removed))
   })
 }
 </script>
