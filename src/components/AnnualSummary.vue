@@ -3,6 +3,8 @@ import type { ICustomDate, INextMonth } from '@/types';
 import { useStore } from '@/stores/store';
 import Divider from 'primevue/divider';
 import AmountItem from '@/components/SummaryTable/AmountItem.vue';
+import MobileProjection from '@/components/mobile/MobileProjection.vue';
+import useIsMobile from '@/hooks/useIsMobile';
 import { computed, ref } from 'vue';
 import { STATIC_PAYMENT_TYPE_VALUE, SUSCRIPTION_PAYMENT_TYPE_VALUE } from '@/constants';
 import { periodIncludesCustomDate, isSameDate, isStatictExpenseOrSuscription } from '@/utils';
@@ -92,6 +94,7 @@ const nextTwelveMonthsExpenses = computed(() => {
   });
 });
 
+const isMobile = useIsMobile();
 const isShowingContent = ref(true);
 
 const toggleContent = () => {
@@ -100,7 +103,8 @@ const toggleContent = () => {
 </script>
 
 <template>
-  <div :class="props.class">
+  <MobileProjection v-if="isMobile" :months="nextTwelveMonthsExpenses" />
+  <div v-else :class="props.class">
     <button @click="toggleContent" class="grid grid-cols-1 rounded-sm hover:bg-sky-950 hover:text-white p-4 cursor-pointer w-full">
       <div class="text-lg lg:text-xl font-bold grid place-content-start">
         <div>

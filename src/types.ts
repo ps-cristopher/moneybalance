@@ -98,3 +98,20 @@ export interface INextMonth extends ICustomDate{
   year: number;
   label: string;
 }
+
+export interface IMobileRecord {
+  id: string;
+  title: string;
+  subtitle: string;
+  amount: number;
+  isPaid?: boolean;
+}
+
+export interface IMobileSummarySection {
+  title: string;
+  icon: string;
+  total: number;
+  emptyLabel: string;
+  itemType?: ItemType;
+  records: IMobileRecord[];
+}

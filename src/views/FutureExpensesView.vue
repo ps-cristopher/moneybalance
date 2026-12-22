@@ -15,12 +15,19 @@ import { useStore } from '@/stores/store'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 import useSearchFilter from '@/hooks/useSearchFilter'
+import useIsMobile from '@/hooks/useIsMobile'
+import useUndoToast from '@/hooks/useUndoToast'
+import MobileFab from '@/components/mobile/MobileFab.vue'
+import MobileRecordList from '@/components/mobile/MobileRecordList.vue'
 import useDefaultViewAction from '@/hooks/useDefaultViewAction'
 import { ViewDefaultActions } from '@/types'
-import type { IFutureExpense, IFutureSubExpense } from '@/types'
+import { joinDetails } from '@/utils'
+import type { IFutureExpense, IFutureSubExpense, IMobileRecord } from '@/types'
 
 const toast = useToast()
 const confirm = useConfirm()
+const isMobile = useIsMobile()
+const { showUndo } = useUndoToast()
 const {
   futureExpenses,
   updateFutureExpense,
@@ -85,6 +92,14 @@ const insertFutureExpenseWithPriority = (items: IFutureExpense[], newItem: IFutu
       priority: boundedPriority,
     },
   ])
+}
+
+const commitFutureExpenses = (items: IFutureExpense[]) => {
+  if (isMobile.value) {
+    futureExpenses.splice(0, futureExpenses.length, ...items)
+  } else {
+    setFutureExpenses(items)
+  }
 }
 
 const clearForm = () => {
@@ -199,10 +214,10 @@ const save = () => {
       ...newFutureExpense,
       priority: getPriorityBounded(selectedPriority.value, currentItems.length + 1),
     })
-    setFutureExpenses(orderedItems)
+    commitFutureExpenses(orderedItems)
     showSuccess('Actualización exitosa', 'Se ha actualizado tu gasto futuro')
   } else {
-    setFutureExpenses(orderedItems)
+    commitFutureExpenses(orderedItems)
     showSuccess('Registro exitoso', 'Se ha registrado tu nuevo gasto futuro')
   }
 
@@ -212,90 +227,135 @@ const save = () => {
 const getTotalByExpense = (futureExpense: IFutureExpense) => {
   return futureExpense.subExpenses.reduce((acc, item) => acc + item.amount, 0)
 }
+
+const mobileRecords = computed<IMobileRecord[]>(() => filteredFutureExpenses.value.map((expense) => ({
+  id: expense.id,
+  title: expense.name,
+  subtitle: joinDetails(
+    `Prioridad ${expense.priority}`,
+    expense.subExpenses.length === 1 ? '1 subgasto' : `${expense.subExpenses.length} subgastos`,
+  ),
+  amount: getTotalByExpense(expense),
+})))
+
+const mobileTotal = computed(() => mobileRecords.value.reduce((acc, record) => acc + record.amount, 0))
+
+const editById = (id: string) => {
+  const futureExpense = futureExpenses.find((item) => item.id === id)
+  if (futureExpense) {
+    edit(futureExpense)
+  }
+}
+
+const removeEditing = () => {
+  const futureExpense = futureExpenses.find((item) => item.id === editingExpenseId.value)
+  cancelSave()
+  if (!futureExpense) {
+    return
+  }
+  const removed = { ...futureExpense }
+  commitFutureExpenses(normalizePriorities(futureExpenses.filter((item) => item.id !== removed.id)))
+  showUndo('Gasto futuro eliminado', () => {
+    commitFutureExpenses(insertFutureExpenseWithPriority(futureExpenses, removed))
+  })
+}
 </script>
 
 <template>
   <Toast />
   <ConfirmDialog :closable="false" :draggable="false" />
 
-  <div class="grid grid-flow-row lg:grid-flow-col gap-2 mb-4">
-    <h1 class="text-3xl font-bold">
-      <i class="pi pi-calendar-clock" style="font-size: 22px;"></i>
-      Gastos futuros ({{ futureExpenses.length }})
-    </h1>
-  </div>
-
-  <Divider />
-
-  <div class="mb-4">
-    <div class="flex justify-end mb-2">
-      <Button label="Nuevo gasto futuro" icon="pi pi-plus" @click="openCreateModal" />
+  <template v-if="isMobile">
+    <MobileRecordList
+      v-model:search="searchText"
+      :title="`Gastos futuros (${futureExpenses.length})`"
+      :total="mobileTotal"
+      :records="mobileRecords"
+      empty-label="No hay gastos futuros registrados"
+      @select="editById"
+    />
+    <MobileFab label="Nuevo gasto futuro" @click="openCreateModal" />
+  </template>
+  <template v-else>
+    <div class="grid grid-flow-row lg:grid-flow-col gap-2 mb-4">
+      <h1 class="text-3xl font-bold">
+        <i class="pi pi-calendar-clock" style="font-size: 22px;"></i>
+        Gastos futuros ({{ futureExpenses.length }})
+      </h1>
     </div>
-    <InputText v-model="searchText" placeholder="Buscar" class="w-full" />
-  </div>
 
-  <div class="mb-4">
-    <DataTable
-      v-if="filteredFutureExpenses.length > 0"
-      :value="filteredFutureExpenses"
-      tableStyle="min-width: 50rem"
-      stripedRows
-      sort-field="priority"
-      paginator
-      :rows="15"
-      :rowsPerPageOptions="[5, 15, 30, 50]"
-      row-hover
-    >
-      <Column field="priority" header="Prioridad" sortable />
-      <Column field="name" header="Gasto planeado" sortable />
-      <Column header="Subgastos">
-        <template #body="slotProps">
-          <ul class="list-disc pl-4">
-            <li v-for="subExpense in slotProps.data.subExpenses" :key="subExpense.id">
-              {{ subExpense.name }}:
-              <AmountItem :amount="subExpense.amount" is-currency />
-            </li>
-          </ul>
-        </template>
-      </Column>
-      <Column field="total" header="Total estimado">
-        <template #body="slotProps">
-          <AmountItem :amount="getTotalByExpense(slotProps.data)" is-currency />
-        </template>
-      </Column>
-      <Column>
-        <template #body="slotProps">
-          <div class="flex gap-2">
-            <Button icon="pi pi-pencil" outlined rounded severity="info" @click="edit(slotProps.data)" />
-            <Button icon="pi pi-trash" outlined rounded severity="danger" @click="remove(slotProps.data)" />
-          </div>
-        </template>
-      </Column>
-    </DataTable>
+    <Divider />
 
-    <div v-else class="grid place-content-center">
-      <span class="text-gray-500 text-lg">
-        <i class="pi pi-info-circle" style="font-size: 16px;"></i>
-        No hay gastos futuros registrados
-      </span>
+    <div class="mb-4">
+      <div class="flex justify-end mb-2">
+        <Button label="Nuevo gasto futuro" icon="pi pi-plus" @click="openCreateModal" />
+      </div>
+      <InputText v-model="searchText" placeholder="Buscar" class="w-full" />
     </div>
-  </div>
 
-  <Dialog v-model:visible="isOpenModal" modal :header="modalHeader" class="w-4xl" :draggable="false" :closable="false">
+    <div class="mb-4">
+      <DataTable
+        v-if="filteredFutureExpenses.length > 0"
+        :value="filteredFutureExpenses"
+        tableStyle="min-width: 50rem"
+        stripedRows
+        sort-field="priority"
+        paginator
+        :rows="15"
+        :rowsPerPageOptions="[5, 15, 30, 50]"
+        row-hover
+      >
+        <Column field="priority" header="Prioridad" sortable />
+        <Column field="name" header="Gasto planeado" sortable />
+        <Column header="Subgastos">
+          <template #body="slotProps">
+            <ul class="list-disc pl-4">
+              <li v-for="subExpense in slotProps.data.subExpenses" :key="subExpense.id">
+                {{ subExpense.name }}:
+                <AmountItem :amount="subExpense.amount" is-currency />
+              </li>
+            </ul>
+          </template>
+        </Column>
+        <Column field="total" header="Total estimado">
+          <template #body="slotProps">
+            <AmountItem :amount="getTotalByExpense(slotProps.data)" is-currency />
+          </template>
+        </Column>
+        <Column>
+          <template #body="slotProps">
+            <div class="flex gap-2">
+              <Button icon="pi pi-pencil" outlined rounded severity="info" @click="edit(slotProps.data)" />
+              <Button icon="pi pi-trash" outlined rounded severity="danger" @click="remove(slotProps.data)" />
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+
+      <div v-else class="grid place-content-center">
+        <span class="text-gray-500 text-lg">
+          <i class="pi pi-info-circle" style="font-size: 16px;"></i>
+          No hay gastos futuros registrados
+        </span>
+      </div>
+    </div>
+  </template>
+
+  <Dialog v-model:visible="isOpenModal" modal :position="isMobile ? 'bottom' : 'center'" :header="modalHeader" class="form-dialog w-4xl" :draggable="false" :closable="false">
     <span class="text-surface-500 dark:text-surface-400 block mb-8">
       {{ isEditMode ? 'Edita tu gasto planeado.' : 'Agrega un nuevo gasto planeado.' }}
     </span>
 
-    <div class="grid grid-flow-col grid-cols-4 gap-4 mb-4">
-      <label class="font-semibold grid items-center justify-end">Nombre</label>
-      <InputText v-model="expenseName" class="col-span-3" autocomplete="off" />
+    <div class="grid lg:grid-flow-col lg:grid-cols-4 gap-1 lg:gap-4 mb-4">
+      <label class="font-semibold grid items-center justify-start lg:justify-end">Nombre</label>
+      <InputText v-model="expenseName" class="lg:col-span-3" autocomplete="off" />
     </div>
 
-    <div class="grid grid-flow-col grid-cols-4 gap-4 mb-4">
-      <label class="font-semibold grid items-center justify-end">Prioridad</label>
+    <div class="grid lg:grid-flow-col lg:grid-cols-4 gap-1 lg:gap-4 mb-4">
+      <label class="font-semibold grid items-center justify-start lg:justify-end">Prioridad</label>
       <Select
         v-model="selectedPriority"
-        class="col-span-3"
+        class="lg:col-span-3"
         :options="priorityOptions"
         optionLabel="label"
         optionValue="value"
@@ -311,8 +371,8 @@ const getTotalByExpense = (futureExpense: IFutureExpense) => {
 
       <div v-if="subExpenses.length === 0" class="text-sm text-gray-500">No hay subgastos agregados.</div>
 
-      <div v-for="subExpense in subExpenses" :key="subExpense.id" class="grid grid-cols-[1fr_220px_48px] gap-2 mb-2 items-center">
-        <InputText v-model="subExpense.name" placeholder="Nombre del subgasto" />
+      <div v-for="subExpense in subExpenses" :key="subExpense.id" class="grid grid-cols-[minmax(0,1fr)_8rem_2.5rem] lg:grid-cols-[1fr_220px_48px] gap-2 mb-2 items-center">
+        <InputText v-model="subExpense.name" placeholder="Nombre del subgasto" class="max-lg:w-full" />
         <InputNumber
           v-model="subExpense.amount"
           inputId="currency-mx"
@@ -334,7 +394,8 @@ const getTotalByExpense = (futureExpense: IFutureExpense) => {
       <Message icon="pi pi-info-circle" severity="error">{{ errorMessage }}</Message>
     </div>
 
-    <div class="grid grid-flow-col place-content-end gap-2">
+    <div class="form-dialog-footer grid grid-flow-col place-content-end gap-2">
+      <Button v-if="isMobile && isEditMode" type="button" label="Eliminar" severity="danger" text class="form-dialog-delete" @click="removeEditing"></Button>
       <Button type="button" label="Cancelar" severity="secondary" @click="cancelSave"></Button>
       <Button type="button" label="Guardar" icon="pi pi-save" @click="save"></Button>
     </div>

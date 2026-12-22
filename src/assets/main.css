@@ -20,3 +20,111 @@
 .pwa-notice {
   bottom: calc(3rem + env(safe-area-inset-bottom));
 }
+
+@media (width < 64rem) {
+  .safe-area-content {
+    padding-bottom: 9rem;
+  }
+
+  .mobile-card {
+    background: var(--p-content-background);
+    border: 1px solid var(--p-content-border-color);
+    border-radius: 0.75rem;
+  }
+
+  .mobile-row + .mobile-row {
+    border-top: 1px solid var(--p-content-border-color);
+  }
+
+  .mobile-muted {
+    color: var(--p-text-muted-color);
+  }
+
+  .mobile-positive {
+    color: var(--color-green-600);
+  }
+
+  .mobile-negative {
+    color: var(--color-red-600);
+  }
+
+  .dark-mode .mobile-positive {
+    color: var(--color-green-400);
+  }
+
+  .dark-mode .mobile-negative {
+    color: var(--color-red-400);
+  }
+
+  .mobile-progress {
+    background: var(--p-content-border-color);
+  }
+
+  .mobile-nav {
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .p-button.mobile-fab {
+    position: fixed;
+    right: calc(1rem + env(safe-area-inset-right));
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    z-index: 30;
+    width: 3.5rem;
+    height: 3.5rem;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .pwa-notice {
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  .p-toast.p-component {
+    width: calc(100vw - 40px);
+    max-width: 25rem;
+  }
+
+  .p-toast.p-component.mobile-undo-toast {
+    bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+  }
+
+  .p-dialog-mask .p-dialog.p-confirmdialog {
+    max-width: calc(100vw - 2rem);
+  }
+
+  .p-drawer-bottom .p-drawer.mobile-drawer {
+    height: auto;
+    max-height: 85dvh;
+    border-radius: 1rem 1rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .p-dialog-mask .p-dialog.form-dialog {
+    width: 100%;
+    max-width: 40rem;
+    max-height: calc(100dvh - 2rem - var(--keyboard-inset, 0px));
+    margin: 0 0 var(--keyboard-inset, 0px);
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .p-dialog.form-dialog .p-dialog-content {
+    padding-bottom: 0;
+  }
+
+  .form-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--p-dialog-background);
+  }
+
+  .form-dialog-footer .p-button-icon {
+    display: none;
+  }
+
+  .form-dialog-footer .form-dialog-delete {
+    margin-right: auto;
+  }
+}
