@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DEBTS_LABEL, STATIC_PAYMENT_TYPE_VALUE, SUSCRIPTION_PAYMENT_TYPE_VALUE } from '@/constants';
 import { useStore } from '@/stores/store';
-import { ItemType, type ICustomDate, type IExpense, type IMobileRecord, type IMobileSummarySection, type IMonth, type IYear, type Month } from '@/types';
+import { ItemType, type IExpense, type IMobileRecord, type IMobileSummarySection } from '@/types';
 import Card from 'primevue/card';
 import Divider from 'primevue/divider';
 import Select from 'primevue/select';
@@ -9,7 +9,7 @@ import Checkbox from 'primevue/checkbox';
 import Chart from 'primevue/chart';
 import Column from 'primevue/column';
 import Menu from 'primevue/menu';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import AmountCard from '@/components/AmountCard.vue';
@@ -20,10 +20,11 @@ import MobileFab from '@/components/mobile/MobileFab.vue';
 import MobileSection from '@/components/mobile/MobileSection.vue';
 import MobileSummary from '@/components/mobile/MobileSummary.vue';
 import MonthStepper from '@/components/mobile/MonthStepper.vue';
+import useDateFilters from '@/hooks/useDateFilters';
 import useIsMobile from '@/hooks/useIsMobile';
 import { formatCurrency, formatShortRange, getExpenseDetails, getRemainingAmountToPay, getRemainingPayments, joinDetails, periodIncludesCustomDate, sortByAmount } from '@/utils';
 
-const { months, years, incomes, expenses, debts } = useStore()
+const { months, incomes, expenses, debts } = useStore()
 const router = useRouter()
 const isMobile = useIsMobile()
 const addMenu = ref()
@@ -55,24 +56,13 @@ const toggleAddMenu = (event: Event) => {
   addMenu.value.toggle(event)
 }
 
-const currentMonth = new Date().getMonth() + 1
-const currentYear = new Date().getFullYear()
-
-const selectedMonth = ref<IMonth>({value: currentMonth, label: months[currentMonth - 1].label})
-const selectedYear = ref<IYear>({value: currentYear, label: `${currentYear}`})
-
-const monthsToRender = computed(() => {
-  return selectedYear.value.value > currentYear ? months : months.filter(month => month.value >= currentMonth - 1)
-})
-const yearsToRender = years.filter(year => year.value >= currentYear)
-
-watch(monthsToRender, (availableMonths) => {
-  if (!availableMonths.some(month => month.value === selectedMonth.value.value)) {
-    selectedMonth.value = months[currentMonth - 1]
-  }
-})
-
-const selectedDate = computed<ICustomDate>(() => ({ month: selectedMonth.value?.value as Month, year: selectedYear.value?.value }))
+const {
+  selectedMonth,
+  selectedYear,
+  monthsToRender,
+  yearsToRender,
+  selectedDate,
+} = useDateFilters()
 const { paidItems } = storeToRefs(useStore())
 
 const getPaidItemKey = (itemId: string, itemType: ItemType) => {
