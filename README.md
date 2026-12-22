@@ -14,6 +14,7 @@ Your information is stored locally in the browser. No account is required and no
 - Mark expenses and debts as paid for each period.
 - Review financial charts and an annual summary.
 - Use the interface in light or dark mode.
+- Install it on a phone's home screen and use it offline.
 
 ## Technologies and libraries
 
@@ -21,6 +22,7 @@ Your information is stored locally in the browser. No account is required and no
 
 - [Vue 3](https://vuejs.org/) with the Composition API for the user interface.
 - [TypeScript](https://www.typescriptlang.org/) for static typing.
+- [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/) for the web app manifest and the offline service worker.
 - [Vite](https://vite.dev/) as the development environment and build tool.
 - [Vue Router](https://router.vuejs.org/) for navigation between the summary, income, expenses, debts, and future-expenses views.
 - [Pinia](https://pinia.vuejs.org/) for application state management.
